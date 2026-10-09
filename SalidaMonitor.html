@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+  </head>
+  <body>
+    <script>
+      (() => {
+        const intervalMilliseconds = 15000;
+        let lastSeenRow = null;
+        let polling = false;
+
+        function report(type, detail) {
+          window.top.postMessage({ type, detail }, "*");
+        }
+
+        function checkNewDepartures() {
+          if (polling) return;
+          polling = true;
+          google.script.run
+            .withSuccessHandler((result) => {
+              polling = false;
+              if (!result || !Number.isInteger(result.lastSeenRow) || !Array.isArray(result.departures)) {
+                report("departure-monitor:error", "La respuesta del servidor no contiene registros de salida válidos.");
+                return;
+              }
+              if (lastSeenRow === null) {
+                lastSeenRow = result.lastSeenRow;
+                report("departure-monitor:ready");
+                return;
+              }
+
+              lastSeenRow = result.lastSeenRow;
+              result.departures.forEach((departure) => {
+                report("departure-monitor:new", departure);
+              });
+              if (result.error) {
+                report("departure-monitor:error", result.error);
+              }
+            })
+            .withFailureHandler((error) => {
+              polling = false;
+              report(
+                "departure-monitor:error",
+                error && error.message ? error.message : "No se pudo consultar la última salida."
+              );
+            })
+            .leerSalidasNuevasParaAlerta(lastSeenRow);
+        }
+
+        checkNewDepartures();
+        window.setInterval(checkNewDepartures, intervalMilliseconds);
+      })();
+    </script>
+  </body>
+</html>
