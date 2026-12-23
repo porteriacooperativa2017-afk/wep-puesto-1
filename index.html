@@ -166,8 +166,27 @@
       animation: header-enter .35s ease both;
     }
 
+    .topbar-heading { display: flex; min-width: 0; align-items: center; gap: 18px; }
+    .topbar-heading > div { min-width: 0; }
     .page-title { margin: 0; font-size: 17px; font-weight: 700; }
     .page-subtitle { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+    .digital-clock {
+      display: inline-flex;
+      min-width: 98px;
+      justify-content: center;
+      padding: 8px 10px;
+      color: #8af0c2;
+      background: rgba(85, 214, 160, .08);
+      border: 1px solid rgba(85, 214, 160, .2);
+      border-radius: 9px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      letter-spacing: .06em;
+      white-space: nowrap;
+    }
     .topbar-status {
       display: inline-flex;
       align-items: center;
@@ -422,6 +441,8 @@
       .nav-chevron { display: none; }
       .workspace { height: auto; min-height: calc(100vh - 126px); overflow: visible; }
       .topbar { min-height: 65px; padding: 12px 17px; }
+      .topbar-heading { flex: 1; gap: 12px; }
+      .digital-clock { min-width: 88px; padding: 7px 8px; font-size: 16px; }
       .content { padding: 10px; }
       .frame-shell { min-height: 420px; }
       .temperature-alert-controls { justify-content: space-between; gap: 8px; padding: 0 10px 12px; }
@@ -432,9 +453,12 @@
     }
 
     @media (max-width: 420px) {
-      .topbar-status { padding: 7px 8px; font-size: 10px; }
-      .page-title { font-size: 15px; }
+      .topbar { gap: 8px; }
+      .topbar-heading { gap: 8px; }
+      .topbar-status { display: none; }
+      .page-title { max-width: 100%; overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
       .page-subtitle { max-width: 210px; font-size: 11px; }
+      .digital-clock { min-width: 74px; padding: 6px 5px; font-size: 13px; letter-spacing: .03em; }
       .nav-icon { display: none; }
       .frame-toolbar { padding: 0 10px; }
       .temperature-alert-controls { align-items: stretch; flex-direction: column-reverse; }
@@ -475,7 +499,7 @@
           <span class="nav-text">Relevamiento CCTV</span>
           <span class="nav-chevron" aria-hidden="true">›</span>
         </button>
-        <button class="nav-item" type="button" data-title="Control de temperatura" data-subtitle="Registro horario de temperatura" data-section="temperatura">
+        <button class="nav-item" type="button" data-temperature-control data-title="Control de temperatura" data-subtitle="Formulario automatizado de registro horario" data-url="https://script.google.com/macros/s/AKfycbypYUCXF-tKg9TImO7AdKTLewmr01NMXLG3kFHKinSrbgzAUu5P9ExIcTE3aKQ_L7_c/exec">
           <span class="nav-icon" aria-hidden="true">°</span>
           <span class="nav-text">Control temperatura</span>
           <span class="nav-chevron" aria-hidden="true">›</span>
@@ -539,9 +563,12 @@
 
     <main class="workspace">
       <header class="topbar">
-        <div>
-          <h1 class="page-title" id="page-title">Control de Visitas - COFARMEN</h1>
-          <p class="page-subtitle" id="page-subtitle">Registro de personas que ingresan</p>
+        <div class="topbar-heading">
+          <div>
+            <h1 class="page-title" id="page-title">Control de Visitas - COFARMEN</h1>
+            <p class="page-subtitle" id="page-subtitle">Registro de personas que ingresan</p>
+          </div>
+          <time class="digital-clock" id="digital-clock" aria-label="Hora actual">00:00:00</time>
         </div>
         <div class="topbar-actions">
           <div class="topbar-status"><span class="status-dot" aria-hidden="true"></span>Panel de implementaciones</div>
@@ -591,6 +618,7 @@
     const mainOpenLink = document.getElementById("main-open-link");
     const pageTitle = document.getElementById("page-title");
     const pageSubtitle = document.getElementById("page-subtitle");
+    const digitalClock = document.getElementById("digital-clock");
     const frameLabel = document.getElementById("frame-label");
     const navItems = document.querySelectorAll(".nav-item");
     const frameShell = document.querySelector(".frame-shell");
@@ -604,9 +632,39 @@
     const temperatureAlertModal = document.getElementById("temperature-alert-modal");
     const temperatureAlertOpen = document.getElementById("temperature-alert-open");
     const backendUrl = "https://script.google.com/macros/s/AKfycbwVOLnO9Ai4Vj95QUku5rg3rvYDXHi3h1sU-CSYjzzeIHQU6DvMXUjr9WycukcI02-v/exec";
-    const temperatureAlertInterval = 60 * 60 * 1000;
+
+    function actualizarRelojDigital() {
+      const ahora = new Date();
+      digitalClock.textContent = new Intl.DateTimeFormat("es-AR", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23"
+      }).format(ahora);
+      digitalClock.dateTime = ahora.toISOString();
+    }
+
+    actualizarRelojDigital();
+    window.setInterval(actualizarRelojDigital, 1000);
+
+    const temperatureAlertStartHour = 0;
+    const temperatureAlertEndHour = 23;
+    const temperatureAlertMinute = 15;
+
+    function calcularProximaAlertaTemperatura(desde) {
+      for (let diasAdelante = 0; diasAdelante <= 1; diasAdelante += 1) {
+        const fechaBase = new Date(desde);
+        fechaBase.setDate(fechaBase.getDate() + diasAdelante);
+        for (let hora = temperatureAlertStartHour; hora <= temperatureAlertEndHour; hora += 1) {
+          const ocurrencia = new Date(fechaBase);
+          ocurrencia.setHours(hora, temperatureAlertMinute, 0, 0);
+          if (ocurrencia.getTime() >= desde) return ocurrencia.getTime();
+        }
+      }
+    }
+
     let temperatureAlertEnabled = true;
-    let nextTemperatureAlertAt = Date.now() + temperatureAlertInterval;
+    let nextTemperatureAlertAt = calcularProximaAlertaTemperatura(Date.now());
     let temperatureAlertTimer;
     let alertAudioContext;
     let alertAudioReady = false;
@@ -620,19 +678,19 @@
         ? "Encender alerta"
         : alertAudioReady || alertAudioUnavailable ? "Silenciar alerta" : "Habilitar sonido";
       const actionDescription = !temperatureAlertEnabled
-        ? "Encender los recordatorios horarios de temperatura"
+        ? "Encender los recordatorios de temperatura cada hora, las 24 horas"
         : alertAudioReady || alertAudioUnavailable
-          ? "Silenciar los recordatorios horarios de temperatura"
-          : "Habilitar el sonido de los recordatorios horarios de temperatura";
+          ? "Silenciar los recordatorios de temperatura cada hora, las 24 horas"
+          : "Habilitar el sonido de los recordatorios de temperatura cada hora, las 24 horas";
       temperatureAlertToggle.setAttribute("aria-pressed", String(temperatureAlertEnabled));
       temperatureAlertToggle.setAttribute("aria-label", actionDescription);
       temperatureAlertToggleLabel.textContent = actionLabel;
       if (!alertAudioUnavailable) {
         temperatureAlertStatus.textContent = temperatureAlertEnabled
           ? alertAudioReady
-            ? "Recordatorio horario activo con sonido habilitado."
-            : "Recordatorio horario activo. El sonido se habilita al interactuar con la página."
-          : "Recordatorio horario silenciado.";
+            ? "Recordatorios activos cada hora, las 24 horas, con sonido habilitado."
+            : "Recordatorios activos cada hora, las 24 horas. El sonido se habilita al interactuar con la página."
+          : "Recordatorios de temperatura silenciados.";
       }
     }
 
@@ -703,18 +761,18 @@
       if (!temperatureAlertEnabled) return;
       const demora = Math.max(0, nextTemperatureAlertAt - Date.now());
       temperatureAlertTimer = window.setTimeout(() => {
-        dispararAlertaTemperatura();
-        nextTemperatureAlertAt = Date.now() + temperatureAlertInterval;
-        programarAlertaTemperatura();
+        comprobarAlertaTemperaturaPendiente();
       }, demora);
     }
 
     function comprobarAlertaTemperaturaPendiente() {
-      if (temperatureAlertEnabled && Date.now() >= nextTemperatureAlertAt) {
+      if (!temperatureAlertEnabled) return;
+      const ahora = Date.now();
+      if (ahora >= nextTemperatureAlertAt) {
         dispararAlertaTemperatura();
-        nextTemperatureAlertAt = Date.now() + temperatureAlertInterval;
-        programarAlertaTemperatura();
+        nextTemperatureAlertAt = calcularProximaAlertaTemperatura(ahora + 1);
       }
+      programarAlertaTemperatura();
     }
 
     document.addEventListener("click", prepararAudioAlerta, { once: true });
@@ -844,7 +902,7 @@
       temperatureAlertEnabled = !temperatureAlertEnabled;
       if (temperatureAlertEnabled) {
         prepararAudioAlerta();
-        nextTemperatureAlertAt = Date.now() + temperatureAlertInterval;
+        nextTemperatureAlertAt = calcularProximaAlertaTemperatura(Date.now());
       } else {
         temperatureAlertModal.classList.remove("is-visible");
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -854,7 +912,7 @@
     });
     temperatureAlertOpen.addEventListener("click", () => {
       temperatureAlertModal.classList.remove("is-visible");
-      const temperatureNavItem = document.querySelector(".nav-item[data-section='temperatura']");
+      const temperatureNavItem = document.querySelector(".nav-item[data-temperature-control]");
       if (temperatureNavItem) temperatureNavItem.click();
     });
     programarAlertaTemperatura();
