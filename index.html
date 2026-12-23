@@ -239,11 +239,26 @@
       font-size: 11px;
     }
 
+    .frame-actions { display: flex; min-width: 0; align-items: center; justify-content: flex-end; gap: 14px; }
     .frame-caption { display: flex; min-width: 0; align-items: center; gap: 9px; }
     .frame-caption span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .frame-indicator { width: 7px; height: 7px; flex: 0 0 auto; background: var(--accent); border-radius: 50%; }
     .open-link { color: #c6d4e6; text-decoration: none; white-space: nowrap; }
     .open-link:hover { color: var(--accent); }
+    .datasense-open {
+      padding: 0;
+      color: #8af0c2;
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .datasense-open:hover { color: #c4ffe3; }
+    .datasense-open[hidden] { display: none; }
+    .datasense-open-status { max-width: 260px; color: #aebbd0; font-size: 10px; }
+    .datasense-open-status:empty { display: none; }
     iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
     .main-frame { flex: 1; min-height: 0; }
 
@@ -461,6 +476,10 @@
       .digital-clock { min-width: 74px; padding: 6px 5px; font-size: 13px; letter-spacing: .03em; }
       .nav-icon { display: none; }
       .frame-toolbar { padding: 0 10px; }
+      .frame-actions { gap: 8px; }
+      .datasense-open-status { display: none; }
+      .datasense-open,
+      .open-link { font-size: 10px; }
       .temperature-alert-controls { align-items: stretch; flex-direction: column-reverse; }
       .temperature-alert-toggle,
       .departure-alert-toggle { align-self: flex-end; }
@@ -579,7 +598,11 @@
         <div class="frame-shell">
           <div class="frame-toolbar">
             <div class="frame-caption"><span class="frame-indicator" aria-hidden="true"></span><span id="frame-label">Control de Visitas - COFARMEN</span></div>
-            <a class="open-link" id="main-open-link" href="https://script.google.com/macros/s/AKfycbz1Xd67J9gm5fQZQjQ7lA80ARZK4EA9z3byvBX9c_xpuSmXCT-b7ofEtdEjFwXf9BSc/exec" target="_blank" rel="noopener noreferrer">Abrir en pestaña nueva ↗</a>
+            <div class="frame-actions">
+              <button class="datasense-open" id="datasense-open" type="button" hidden>Abrir DATASENSE ↗</button>
+              <span class="datasense-open-status" id="datasense-open-status" role="status" aria-live="polite"></span>
+              <a class="open-link" id="main-open-link" href="https://script.google.com/macros/s/AKfycbz1Xd67J9gm5fQZQjQ7lA80ARZK4EA9z3byvBX9c_xpuSmXCT-b7ofEtdEjFwXf9BSc/exec" target="_blank" rel="noopener noreferrer">Abrir en pestaña nueva ↗</a>
+            </div>
           </div>
           <iframe class="main-frame" id="main-frame" title="Control de Visitas - COFARMEN" src="https://script.google.com/macros/s/AKfycbz1Xd67J9gm5fQZQjQ7lA80ARZK4EA9z3byvBX9c_xpuSmXCT-b7ofEtdEjFwXf9BSc/exec" allow="fullscreen"></iframe>
         </div>
@@ -616,6 +639,8 @@
   <script>
     const mainFrame = document.getElementById("main-frame");
     const mainOpenLink = document.getElementById("main-open-link");
+    const dataSenseOpen = document.getElementById("datasense-open");
+    const dataSenseOpenStatus = document.getElementById("datasense-open-status");
     const pageTitle = document.getElementById("page-title");
     const pageSubtitle = document.getElementById("page-subtitle");
     const digitalClock = document.getElementById("digital-clock");
@@ -631,6 +656,7 @@
     const departureAlertStatus = document.getElementById("departure-alert-status");
     const temperatureAlertModal = document.getElementById("temperature-alert-modal");
     const temperatureAlertOpen = document.getElementById("temperature-alert-open");
+    const dataSenseUrl = "https://datasense.iot.ubidots.com/app/dashboards/65a163fee95efa0051a284a9/layers/6763334004cc67035c78305a?isRealTimeEnabled=true&initialDate=1791360746899&finalDate=1791447146899&timeRange=now-24h%7Cnow&true=0";
     const backendUrl = "https://script.google.com/macros/s/AKfycbwVOLnO9Ai4Vj95QUku5rg3rvYDXHi3h1sU-CSYjzzeIHQU6DvMXUjr9WycukcI02-v/exec";
 
     function actualizarRelojDigital() {
@@ -917,6 +943,20 @@
     });
     programarAlertaTemperatura();
 
+    dataSenseOpen.addEventListener("click", () => {
+      const popup = window.open(
+        dataSenseUrl,
+        "datasenseTemperatura",
+        "popup=yes,width=1200,height=850,resizable=yes,scrollbars=yes"
+      );
+      if (!popup) {
+        dataSenseOpenStatus.textContent = "El navegador bloqueó la ventana emergente. Permita ventanas emergentes y vuelva a pulsar.";
+        return;
+      }
+      dataSenseOpenStatus.textContent = "DATASENSE se abrió en otra ventana; puede acomodarla junto al formulario.";
+      popup.focus();
+    });
+
     navItems.forEach((item) => {
       item.addEventListener("click", () => {
         const { title, subtitle, url, section, view } = item.dataset;
@@ -929,6 +969,8 @@
         mainFrame.src = destination;
         mainFrame.title = title;
         mainOpenLink.href = destination;
+        dataSenseOpen.hidden = !item.hasAttribute("data-temperature-control");
+        dataSenseOpenStatus.textContent = "";
         pageTitle.textContent = title;
         pageSubtitle.textContent = subtitle;
         frameLabel.textContent = title;
